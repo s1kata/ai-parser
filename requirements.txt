@@ -5,3 +5,4 @@ gigachat
 requests
 pydantic
 openai
+python-telegram-bot
