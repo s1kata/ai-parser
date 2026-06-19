@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Анализ договоров</title>
+</head>
+<body>
+    <h2>Загрузите файл</h2>
+    <input type="file" id="fileInput">
+    <button onclick="send()">Отправить</button>
+    <pre id="output" style="background:#f4f4f4; padding:16px; margin-top:20px; border-radius:8px; white-space:pre-wrap;"></pre>
+
+    <script>
+        async function send() {
+            const file = document.getElementById('fileInput').files[0];
+            if (!file) return alert('Выберите файл');
+
+            const form = new FormData();
+            form.append('file', file);
+
+            const res = await fetch('http://localhost:8000/parse', {
+                method: 'POST',
+                body: form
+            });
+
+            const data = await res.json();
+            document.getElementById('output').textContent = JSON.stringify(data, null, 2);
+        }
+    </script>
+</body>
+</html>

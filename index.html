@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>AI-анализ договоров</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #f0f4fc;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 24px;
+        }
+
+        .container {
+            max-width: 880px;
+            width: 100%;
+            background: white;
+            border-radius: 36px;
+            padding: 48px;
+            box-shadow: 0 30px 60px rgba(0, 20, 50, 0.08);
+            transition: 0.2s;
+        }
+
+        h1 {
+            font-size: 32px;
+            font-weight: 700;
+            color: #0b1a2e;
+            letter-spacing: -0.5px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .sub {
+            font-size: 16px;
+            color: #5a6e85;
+            margin-top: 6px;
+            margin-bottom: 32px;
+        }
+
+        .upload-zone {
+            border: 2px dashed #ccd9e9;
+            border-radius: 24px;
+            padding: 40px 20px;
+            text-align: center;
+            background: #fafcff;
+            cursor: pointer;
+            transition: 0.25s;
+        }
+
+        .upload-zone:hover {
+            border-color: #007bff;
+            background: #f5f9ff;
+        }
+
+        .upload-zone.dragover {
+            border-color: #007bff;
+            background: #e8f0fe;
+        }
+
+        .upload-zone input {
+            display: none;
+        }
+
+        .upload-label {
+            font-size: 16px;
+            font-weight: 500;
+            color: #1e2a3a;
+        }
+
+        .upload-label span {
+            color: #007bff;
+            font-weight: 600;
+        }
+
+        .file-name {
+            margin-top: 12px;
+            font-size: 14px;
+            color: #2c3e50;
+            font-weight: 500;
+        }
+
+        .actions {
+            display: flex;
+            gap: 14px;
+            margin-top: 28px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 14px 32px;
+            border: none;
+            border-radius: 60px;
+            font-weight: 600;
+            font-size: 16px;
+            cursor: pointer;
+            transition: 0.2s;
+            flex: 1;
+            min-width: 140px;
+        }
+
+        .btn-primary {
+            background: #007bff;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #0056b3;
+            transform: scale(1.01);
+        }
+
+        .btn-primary:disabled {
+            background: #a0c4ff;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-outline {
+            background: transparent;
+            color: #5a6e85;
+            border: 1.5px solid #ccd9e9;
+        }
+
+        .btn-outline:hover {
+            background: #f0f4fc;
+        }
+
+        /* Статус */
+        .status-bar {
+            margin-top: 28px;
+            background: #f4f7fc;
+            border-radius: 20px;
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            font-size: 15px;
+            color: #1e2a3a;
+            min-height: 64px;
+        }
+
+        .status-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            transition: 0.2s;
+        }
+
+        .status-dot.idle { background: #ccd9e9; }
+        .status-dot.loading { background: #f1c40f; animation: pulse 0.8s infinite; }
+        .status-dot.success { background: #28a745; }
+        .status-dot.error { background: #dc3545; }
+
+        @keyframes pulse {
+            0% { opacity: 0.5; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.2); }
+            100% { opacity: 0.5; transform: scale(1); }
+        }
+
+        .status-text {
+            flex: 1;
+        }
+
+        .status-detail {
+            font-size: 14px;
+            color: #5a6e85;
+            margin-top: 2px;
+        }
+
+        /* Результат — красивая карточка */
+        .result-card {
+            margin-top: 28px;
+            background: #f9fbff;
+            border-radius: 24px;
+            padding: 28px 32px;
+            border: 1px solid #e6edf6;
+            display: none;
+        }
+
+        .result-card.visible {
+            display: block;
+            animation: fadeUp 0.35s ease;
+        }
+
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(14px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .result-card h3 {
+            font-size: 18px;
+            font-weight: 600;
+            color: #0b1a2e;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .result-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px 32px;
+        }
+
+        .result-item {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .result-item .label {
+            font-size: 13px;
+            font-weight: 500;
+            color: #5a6e85;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+
+        .result-item .value {
+            font-size: 18px;
+            font-weight: 600;
+            color: #0b1a2e;
+            margin-top: 4px;
+            word-break: break-word;
+        }
+
+        .result-item .value.risk {
+            color: #b22234;
+        }
+
+        .result-item.full {
+            grid-column: 1 / -1;
+        }
+
+        .result-item .badge-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 6px;
+        }
+
+        .badge {
+            background: #eef3fa;
+            padding: 6px 16px;
+            border-radius: 40px;
+            font-size: 14px;
+            font-weight: 500;
+            color: #1e2a3a;
+        }
+
+        .badge.risk-badge {
+            background: #fee8e8;
+            color: #b22234;
+        }
+
+        @media (max-width: 600px) {
+            .container { padding: 24px; }
+            h1 { font-size: 24px; }
+            .result-grid { grid-template-columns: 1fr; }
+            .actions { flex-direction: column; }
+            .btn { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>📄 AI-анализ документов</h1>
+    <div class="sub">Загрузите договор — нейросеть извлечёт стороны, сумму, дату и риски</div>
+
+    <div class="upload-zone" id="dropZone">
+        <div class="upload-label">📂 <span>Выберите файл</span> или перетащите его сюда</div>
+        <input type="file" id="fileInput" accept=".pdf,.docx,.xlsx,.xls,.png,.jpg,.jpeg,.tiff,.bmp,.webp">
+        <div class="file-name" id="fileName">Файл не выбран</div>
+    </div>
+
+    <div class="actions">
+        <button class="btn btn-primary" id="uploadBtn">🚀 Отправить</button>
+        <button class="btn btn-outline" id="clearBtn">Очистить</button>
+    </div>
+
+    <div class="status-bar" id="statusBar">
+        <div class="status-dot idle" id="statusDot"></div>
+        <div class="status-text">
+            <div id="statusText">Ожидание загрузки</div>
+            <div class="status-detail" id="statusDetail">Выберите файл для анализа</div>
+        </div>
+    </div>
+
+    <!-- Результат — красивая карточка -->
+    <div class="result-card" id="resultCard">
+        <h3>🧾 Результат анализа</h3>
+        <div class="result-grid" id="resultGrid"></div>
+    </div>
+</div>
+
+<script>
+    (function() {
+        const fileInput = document.getElementById('fileInput');
+        const fileName = document.getElementById('fileName');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        const statusDetail = document.getElementById('statusDetail');
+        const resultCard = document.getElementById('resultCard');
+        const resultGrid = document.getElementById('resultGrid');
+        const dropZone = document.getElementById('dropZone');
+
+        function setStatus(state, text, detail) {
+            statusDot.className = 'status-dot ' + state;
+            statusText.textContent = text;
+            if (detail) statusDetail.textContent = detail;
+        }
+
+        function renderResult(data) {
+            const a = data.analysis || {};
+            const parties = Array.isArray(a.parties) ? a.parties.join(', ') : a.parties || '—';
+            const amount = a.amount || '—';
+            const date = a.date || '—';
+            const risks = Array.isArray(a.risks) ? a.risks : [a.risks || '—'];
+
+            resultGrid.innerHTML = `
+                <div class="result-item">
+                    <span class="label">Стороны</span>
+                    <span class="value">${parties}</span>
+                </div>
+                <div class="result-item">
+                    <span class="label">Сумма</span>
+                    <span class="value">${amount}</span>
+                </div>
+                <div class="result-item">
+                    <span class="label">Дата</span>
+                    <span class="value">${date}</span>
+                </div>
+                <div class="result-item full">
+                    <span class="label">Риски</span>
+                    <div class="badge-list">
+                        ${risks.map(r => `<span class="badge risk-badge">⚠️ ${r}</span>`).join('')}
+                    </div>
+                </div>
+            `;
+
+            resultCard.classList.add('visible');
+        }
+
+        function resetUI() {
+            resultCard.classList.remove('visible');
+            resultGrid.innerHTML = '';
+            setStatus('idle', 'Ожидание загрузки', 'Выберите файл для анализа');
+            uploadBtn.disabled = false;
+            fileName.textContent = 'Файл не выбран';
+        }
+
+        fileInput.addEventListener('change', function() {
+            if (this.files.length > 0) {
+                fileName.textContent = '📎 ' + this.files[0].name;
+                setStatus('idle', 'Файл выбран', this.files[0].name);
+            } else {
+                resetUI();
+            }
+        });
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('dragover');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                fileInput.files = files;
+                fileName.textContent = '📎 ' + files[0].name;
+                setStatus('idle', 'Файл выбран', files[0].name);
+            }
+        });
+
+        dropZone.addEventListener('click', () => fileInput.click());
+
+        uploadBtn.addEventListener('click', async () => {
+            const file = fileInput.files[0];
+            if (!file) {
+                setStatus('error', 'Файл не выбран', 'Выберите файл');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            uploadBtn.disabled = true;
+            setStatus('loading', '⏳ Отправка...', 'Идёт анализ');
+
+            try {
+                const response = await fetch('http://localhost:8000/parse', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    const err = await response.text();
+                    throw new Error(err || `Ошибка ${response.status}`);
+                }
+
+                const data = await response.json();
+                setStatus('success', '✅ Готово', 'Анализ завершён');
+                renderResult(data);
+            } catch (err) {
+                setStatus('error', '❌ Ошибка', err.message);
+                resultCard.classList.add('visible');
+                resultGrid.innerHTML = `<div class="result-item full" style="color:#b22234;">⚠️ ${err.message}</div>`;
+            } finally {
+                uploadBtn.disabled = false;
+            }
+        });
+
+        clearBtn.addEventListener('click', resetUI);
+
+        resetUI();
+    })();
+</script>
+
+</body>
+</html>
