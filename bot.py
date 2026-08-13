@@ -1,9 +1,10 @@
-import requests
+import os
 from telegram import Update
 from telegram.ext import Application, CommandHandler, MessageHandler, filters
-import os
+import requests
 
-BOT_TOKEN = "8609840085:AAEMOkoJpDU38ruk3_HTAZy4W6iMRqBrI3Y"  # вставь токен сюда
+BOT_TOKEN = os.getenv("BOT_TOKEN", "")
+PARSE_URL = os.getenv("PARSE_URL", "http://localhost:8000/parse")
 
 async def start(update: Update, context):
     await update.message.reply_text(
@@ -11,6 +12,9 @@ async def start(update: Update, context):
     )
 
 async def handle_file(update: Update, context):
+    if not update.message or not update.message.document:
+        return
+
     file = await update.message.document.get_file()
     file_path = f"downloads/{file.file_id}.pdf"
     os.makedirs("downloads", exist_ok=True)
@@ -20,10 +24,7 @@ async def handle_file(update: Update, context):
 
     try:
         with open(file_path, "rb") as f:
-            response = requests.post(
-                "http://localhost:8000/parse",
-                files={"file": f}
-            )
+            response = requests.post(PARSE_URL, files={"file": f}, timeout=120)
 
         if response.status_code == 200:
             data = response.json()
@@ -33,36 +34,29 @@ async def handle_file(update: Update, context):
             amount = analysis.get("amount", "—")
             date = analysis.get("date", "—")
             risks = analysis.get("risks", ["—"])
-
-            if isinstance(parties, list):
-                parties = ", ".join(parties)
-
             if isinstance(risks, list):
-                risks = "\n".join([f"• {r}" for r in risks])
+                risks_text = "\n".join(f"• {r}" for r in risks)
             else:
-                risks = f"• {risks}"
+                risks_text = str(risks)
 
-            reply = (
-                f"🧾 **Результат анализа**\n\n"
-                f"📌 **Стороны:** {parties}\n"
-                f"💰 **Сумма:** {amount}\n"
-                f"📅 **Дата:** {date}\n"
-                f"⚠️ **Риски:**\n{risks}"
+            text = (
+                f"Стороны: {parties}\n"
+                f"Сумма: {amount}\n"
+                f"Дата: {date}\n"
+                f"Риски:\n{risks_text}"
             )
-            await update.message.reply_text(reply, parse_mode="Markdown")
+            await update.message.reply_text(text)
         else:
-            await update.message.reply_text("❌ Ошибка сервера. Попробуйте позже.")
+            await update.message.reply_text(f"Ошибка парсера: HTTP {response.status_code}")
     except Exception as e:
-        await update.message.reply_text(f"❌ Ошибка: {e}")
-    finally:
-        if os.path.exists(file_path):
-            os.remove(file_path)
+        await update.message.reply_text(f"Ошибка: {e}")
 
 def main():
+    if not BOT_TOKEN:
+        raise RuntimeError("Укажите BOT_TOKEN в переменных окружения (.env)")
     app = Application.builder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(MessageHandler(filters.Document.ALL, handle_file))
-    print("🤖 Бот запущен")
     app.run_polling()
 
 if __name__ == "__main__":
